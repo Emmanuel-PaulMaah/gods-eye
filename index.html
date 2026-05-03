@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOD EYE — Situation Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0A0E17;
+    --bg-secondary: #0F1420;
+    --bg-card: #111827;
+    --bg-card-hover: #1B2336;
+    --border: #1E293B;
+    --border-active: #334155;
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+    --accent-green: #22C55E;
+    --accent-green-dim: rgba(34,197,94,0.15);
+    --accent-cyan: #06B6D4;
+    --accent-cyan-dim: rgba(6,182,212,0.12);
+    --accent-red: #EF4444;
+    --accent-red-dim: rgba(239,68,68,0.15);
+    --accent-amber: #F59E0B;
+    --accent-amber-dim: rgba(245,158,11,0.12);
+    --accent-blue: #3B82F6;
+    --accent-blue-dim: rgba(59,130,246,0.12);
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-sans: 'Inter', sans-serif;
+    --glow-green: 0 0 8px rgba(34,197,94,0.4);
+    --glow-cyan: 0 0 8px rgba(6,182,212,0.4);
+    --glow-red: 0 0 8px rgba(239,68,68,0.4);
+    --scanline: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── GRID LAYOUT ── */
+  .monitor-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr 320px;
+    grid-template-rows: 48px 1fr 200px;
+    gap: 1px;
+    height: 100vh;
+    background: var(--border);
+  }
+
+  /* ── TOP BAR ── */
+  .top-bar {
+    grid-column: 1 / -1;
+    background: var(--bg-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .top-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--accent-cyan);
+    text-shadow: var(--glow-cyan);
+  }
+
+  .logo svg {
+    width: 22px;
+    height: 22px;
+    fill: var(--accent-cyan);
+    filter: drop-shadow(var(--glow-cyan));
+  }
+
+  .classification-badge {
+    background: var(--accent-red-dim);
+    color: var(--accent-red);
+    border: 1px solid var(--accent-red);
+    padding: 2px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .top-bar-center {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .top-bar-center .label {
+    color: var(--text-muted);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-right: 4px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 4px;
+    animation: pulse-dot 2s infinite;
+  }
+
+  .status-dot.green { background: var(--accent-green); box-shadow: var(--glow-green); }
+  .status-dot.red { background: var(--accent-red); box-shadow: var(--glow-red); }
+  .status-dot.amber { background: var(--accent-amber); }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .top-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+  }
+
+  .clock {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent-green);
+    text-shadow: var(--glow-green);
+    letter-spacing: 1px;
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--bg-card);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .panel::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--scanline);
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  .panel-header .tag {
+    font-size: 9px;
+    padding: 1px 6px;
+    border: 1px solid var(--border-active);
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+  }
+
+  .panel-header .tag.live {
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+    animation: pulse-dot 2s infinite;
+  }
+
+  /* ── LEFT SIDEBAR: ASSET TRACKER ── */
+  .sidebar-left {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .asset-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px;
+  }
+
+  .asset-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background 200ms, border-color 200ms;
+  }
+
+  .asset-item:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-active);
+  }
+
+  .asset-item.active {
+    background: var(--accent-cyan-dim);
+    border-color: var(--accent-cyan);
+  }
+
+  .asset-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-active);
+    border-radius: 2px;
+    background: var(--bg-secondary);
+    flex-shrink: 0;
+  }
+
+  .asset-icon svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--accent-cyan);
+    stroke-width: 1.5;
+  }
+
+  .asset-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .asset-name {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .asset-meta {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .asset-status {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .asset-status.online { background: var(--accent-green); box-shadow: var(--glow-green); }
+  .asset-status.caution { background: var(--accent-amber); }
+  .asset-status.offline { background: var(--accent-red); box-shadow: var(--glow-red); }
+
+  /* ── CENTER: MAIN MAP / SATELLITE VIEW ── */
+  .main-view {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sat-view {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background:
+      radial-gradient(ellipse at 50% 45%, #0c1a2a 0%, #080e16 70%),
+      linear-gradient(180deg, #0A0E17 0%, #0D1520 100%);
+  }
+
+  /* Grid overlay */
+  .grid-overlay {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 60px 60px;
+    opacity: 0.3;
+  }
+
+  /* Fake terrain contours */
+  .terrain {
+    position: absolute;
+    inset: 0;
+  }
+
+  .terrain-shape {
+    position: absolute;
+    border: 1px solid rgba(34,197,94,0.1);
+    border-radius: 50%;
+  }
+
+  /* Map markers */
+  .map-marker {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    z-index: 2;
+  }
+
+  .marker-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid;
+    position: relative;
+  }
+
+  .marker-dot.friendly {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 12px rgba(59,130,246,0.5);
+  }
+
+  .marker-dot.target {
+    background: var(--accent-red);
+    border-color: var(--accent-red);
+    box-shadow: 0 0 12px rgba(239,68,68,0.5);
+  }
+
+  .marker-dot.neutral {
+    background: var(--accent-amber);
+    border-color: var(--accent-amber);
+  }
+
+  .marker-ring {
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 1px solid;
+    opacity: 0.3;
+    animation: radar-ring 3s infinite;
+  }
+
+  .marker-dot.friendly .marker-ring { border-color: var(--accent-blue); }
+  .marker-dot.target .marker-ring { border-color: var(--accent-red); }
+
+  @keyframes radar-ring {
+    0% { transform: scale(1); opacity: 0.4; }
+    100% { transform: scale(3); opacity: 0; }
+  }
+
+  .marker-label {
+    margin-top: 4px;
+    font-size: 9px;
+    color: var(--text-secondary);
+    background: rgba(10,14,23,0.85);
+    padding: 1px 5px;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+  }
+
+  /* Connecting lines */
+  .connection-lines {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .connection-lines svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD overlay corners */
+  .hud-corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    z-index: 5;
+  }
+
+  .hud-corner::before, .hud-corner::after {
+    content: '';
+    position: absolute;
+    background: var(--accent-cyan);
+    opacity: 0.5;
+  }
+
+  .hud-corner.tl { top: 12px; left: 12px; }
+  .hud-corner.tl::before { top: 0; left: 0; width: 24px; height: 1px; }
+  .hud-corner.tl::after { top: 0; left: 0; width: 1px; height: 24px; }
+
+  .hud-corner.tr { top: 12px; right: 12px; }
+  .hud-corner.tr::before { top: 0; right: 0; width: 24px; height: 1px; }
+  .hud-corner.tr::after { top: 0; right: 0; width: 1px; height: 24px; }
+
+  .hud-corner.bl { bottom: 12px; left: 12px; }
+  .hud-corner.bl::before { bottom: 0; left: 0; width: 24px; height: 1px; }
+  .hud-corner.bl::after { bottom: 0; left: 0; width: 1px; height: 24px; }
+
+  .hud-corner.br { bottom: 12px; right: 12px; }
+  .hud-corner.br::before { bottom: 0; right: 0; width: 24px; height: 1px; }
+  .hud-corner.br::after { bottom: 0; right: 0; width: 1px; height: 24px; }
+
+  /* Crosshair */
+  .crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 60px;
+    height: 60px;
+    z-index: 3;
+    opacity: 0.25;
+  }
+
+  .crosshair::before, .crosshair::after {
+    content: '';
+    position: absolute;
+    background: var(--accent-cyan);
+  }
+
+  .crosshair::before {
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    transform: translateY(-50%);
+  }
+
+  .crosshair::after {
+    left: 50%;
+    top: 0;
+    width: 1px;
+    height: 100%;
+    transform: translateX(-50%);
+  }
+
+  /* Map info overlays */
+  .map-overlay-info {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    z-index: 5;
+    font-size: 10px;
+    color: var(--accent-green);
+    text-shadow: var(--glow-green);
+    line-height: 1.6;
+  }
+
+  .map-overlay-coords {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 5;
+    text-align: right;
+    font-size: 10px;
+    color: var(--accent-cyan);
+    text-shadow: var(--glow-cyan);
+    line-height: 1.6;
+  }
+
+  /* ── RIGHT SIDEBAR: INTEL FEED ── */
+  .sidebar-right {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .intel-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px;
+  }
+
+  .intel-item {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 200ms;
+  }
+
+  .intel-item:hover {
+    background: var(--bg-card-hover);
+  }
+
+  .intel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .intel-type {
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 1px 6px;
+    border: 1px solid;
+  }
+
+  .intel-type.sigint { color: var(--accent-cyan); border-color: var(--accent-cyan); }
+  .intel-type.imint { color: var(--accent-blue); border-color: var(--accent-blue); }
+  .intel-type.humint { color: var(--accent-green); border-color: var(--accent-green); }
+  .intel-type.alert { color: var(--accent-red); border-color: var(--accent-red); background: var(--accent-red-dim); }
+  .intel-type.comint { color: var(--accent-amber); border-color: var(--accent-amber); }
+
+  .intel-time {
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  .intel-body {
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .intel-source {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* ── BOTTOM PANELS ── */
+  .bottom-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+  }
+
+  /* Drone Feed */
+  .drone-feed {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .drone-view {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background:
+      radial-gradient(ellipse at 60% 40%, #1a2435 0%, #0c1018 100%);
+  }
+
+  .drone-hud {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  .drone-hud-top {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 24px;
+    font-size: 10px;
+    color: var(--accent-green);
+    text-shadow: var(--glow-green);
+  }
+
+  .drone-hud-bottom {
+    position: absolute;
+    bottom: 8px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: var(--accent-green);
+    text-shadow: var(--glow-green);
+  }
+
+  .drone-crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80px;
+    height: 80px;
+    border: 1px solid rgba(34,197,94,0.3);
+    border-radius: 50%;
+  }
+
+  .drone-crosshair::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(34,197,94,0.5);
+    border-radius: 50%;
+  }
+
+  .drone-crosshair-lines {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100px;
+    height: 100px;
+  }
+
+  .drone-crosshair-lines::before,
+  .drone-crosshair-lines::after {
+    content: '';
+    position: absolute;
+    background: rgba(34,197,94,0.3);
+  }
+
+  .drone-crosshair-lines::before {
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+  }
+
+  .drone-crosshair-lines::after {
+    left: 50%;
+    top: 0;
+    width: 1px;
+    height: 100%;
+  }
+
+  .rec-indicator {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--accent-red);
+    font-weight: 600;
+    z-index: 3;
+  }
+
+  .rec-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-red);
+    animation: pulse-dot 1s infinite;
+  }
+
+  /* TERRAIN PROFILE */
+  .terrain-panel {
+    position: relative;
+  }
+
+  .terrain-chart {
+    padding: 8px 12px;
+    height: calc(100% - 30px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* SIGNAL MONITOR */
+  .signal-panel {
+    position: relative;
+  }
+
+  .signal-bars {
+    padding: 8px 12px;
+    height: calc(100% - 30px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .signal-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .signal-label {
+    width: 60px;
+    font-size: 9px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .signal-bar-bg {
+    flex: 1;
+    height: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .signal-bar-fill {
+    height: 100%;
+    transition: width 1s ease;
+    position: relative;
+  }
+
+  .signal-bar-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: white;
+    opacity: 0.6;
+  }
+
+  .signal-bar-fill.green { background: var(--accent-green); box-shadow: var(--glow-green); }
+  .signal-bar-fill.cyan { background: var(--accent-cyan); box-shadow: var(--glow-cyan); }
+  .signal-bar-fill.amber { background: var(--accent-amber); }
+  .signal-bar-fill.red { background: var(--accent-red); box-shadow: var(--glow-red); }
+
+  .signal-value {
+    width: 36px;
+    text-align: right;
+    font-size: 10px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  /* RADAR SWEEP (canvas in bottom-left corner of main view) */
+  .mini-radar {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    border: 1px solid var(--accent-green);
+    background: rgba(10,14,23,0.9);
+    z-index: 5;
+    overflow: hidden;
+  }
+
+  .mini-radar canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg-card); }
+  ::-webkit-scrollbar-thumb { background: var(--border-active); border-radius: 2px; }
+
+  /* SVG terrain shapes in drone view */
+  .drone-terrain {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60%;
+    z-index: 1;
+  }
+
+  /* Waveform canvas */
+  .waveform-canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Terrain canvas */
+  .terrain-canvas {
+    width: 100%;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── TOP BAR ── -->
+<div class="monitor-grid">
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="12" cy="12" r="1.5"/><line x1="12" y1="2" x2="12" y2="6" stroke="currentColor" stroke-width="1"/><line x1="12" y1="18" x2="12" y2="22" stroke="currentColor" stroke-width="1"/><line x1="2" y1="12" x2="6" y2="12" stroke="currentColor" stroke-width="1"/><line x1="18" y1="12" x2="22" y2="12" stroke="currentColor" stroke-width="1"/></svg>
+        GOD EYE
+      </div>
+      <div class="classification-badge">TOP SECRET // SI // NOFORN</div>
+    </div>
+    <div class="top-bar-center">
+      <span><span class="label">OP</span> OVERWATCH FALCON</span>
+      <span><span class="label">SECTOR</span> GRID 7-DELTA</span>
+      <span><span class="status-dot green"></span><span class="label">UPLINK</span> SATCOM-3</span>
+      <span><span class="status-dot green"></span><span class="label">NET</span> MESH OK</span>
+    </div>
+    <div class="top-bar-right">
+      <span style="color:var(--text-muted)"><span class="label">ZULU</span></span>
+      <span class="clock" id="clock">00:00:00Z</span>
+    </div>
+  </div>
+
+  <!-- ── LEFT: ASSET TRACKER ── -->
+  <div class="panel sidebar-left">
+    <div class="panel-header">
+      <span>Asset Tracker</span>
+      <span class="tag live">LIVE</span>
+    </div>
+    <div class="asset-list">
+      <div class="asset-item active">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">RQ-180 SENTINEL</div>
+          <div class="asset-meta">UAV • ALT 45,000ft • HDG 270°</div>
+        </div>
+        <div class="asset-status online"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">MQ-9B REAPER-07</div>
+          <div class="asset-meta">UAV • ALT 28,000ft • HDG 185°</div>
+        </div>
+        <div class="asset-status online"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="1"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">KH-14 KEYHOLE</div>
+          <div class="asset-meta">SAT • LEO 250km • PASS 14:32Z</div>
+        </div>
+        <div class="asset-status online"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">WGS-11 RELAY</div>
+          <div class="asset-meta">SAT • GEO 35,786km • XBAND</div>
+        </div>
+        <div class="asset-status online"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><path d="M5 17H4a2 2 0 01-2-2V5a2 2 0 012-2h16a2 2 0 012 2v10a2 2 0 01-2 2h-1"/><polygon points="12 15 17 21 7 21 12 15"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">GROUND STN ALPHA</div>
+          <div class="asset-meta">GND • 34.0522°N • SIGINT</div>
+        </div>
+        <div class="asset-status online"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">MQ-25A STINGRAY</div>
+          <div class="asset-meta">UAV • ALT 15,000ft • REFUEL</div>
+        </div>
+        <div class="asset-status caution"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">PREDATOR-12</div>
+          <div class="asset-meta">UAV • ALT 22,000ft • RTB</div>
+        </div>
+        <div class="asset-status offline"></div>
+      </div>
+      <div class="asset-item">
+        <div class="asset-icon">
+          <svg viewBox="0 0 24 24"><path d="M2 16.1A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M12 12v9"/></svg>
+        </div>
+        <div class="asset-info">
+          <div class="asset-name">LACROSSE-6</div>
+          <div class="asset-meta">SAT • LEO 680km • SAR RADAR</div>
+        </div>
+        <div class="asset-status online"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CENTER: SATELLITE MAP VIEW ── -->
+  <div class="panel main-view">
+    <div class="panel-header">
+      <span>Tactical Overview — SECTOR 7-DELTA</span>
+      <span class="tag">SAT / COMPOSITE</span>
+    </div>
+    <div class="sat-view">
+      <div class="grid-overlay"></div>
+
+      <!-- Terrain contours -->
+      <div class="terrain">
+        <div class="terrain-shape" style="top:20%;left:15%;width:200px;height:180px;"></div>
+        <div class="terrain-shape" style="top:40%;left:55%;width:280px;height:200px;"></div>
+        <div class="terrain-shape" style="top:50%;left:60%;width:180px;height:140px;"></div>
+        <div class="terrain-shape" style="top:65%;left:25%;width:160px;height:120px;"></div>
+        <div class="terrain-shape" style="top:10%;left:70%;width:120px;height:100px;"></div>
+      </div>
+
+      <!-- Connection lines -->
+      <div class="connection-lines">
+        <svg>
+          <line x1="30%" y1="25%" x2="55%" y2="45%" stroke="rgba(59,130,246,0.2)" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="55%" y1="45%" x2="70%" y2="30%" stroke="rgba(59,130,246,0.2)" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="45%" y1="65%" x2="55%" y2="45%" stroke="rgba(59,130,246,0.2)" stroke-width="1" stroke-dasharray="4 4"/>
+          <line x1="20%" y1="70%" x2="45%" y2="65%" stroke="rgba(239,68,68,0.15)" stroke-width="1" stroke-dasharray="2 6"/>
+        </svg>
+      </div>
+
+      <!-- Map markers -->
+      <div class="map-marker" style="top:22%;left:28%;">
+        <div class="marker-dot friendly"><div class="marker-ring"></div></div>
+        <span class="marker-label">FOB EAGLE</span>
+      </div>
+      <div class="map-marker" style="top:43%;left:53%;">
+        <div class="marker-dot friendly"><div class="marker-ring"></div></div>
+        <span class="marker-label">CP BRAVO</span>
+      </div>
+      <div class="map-marker" style="top:28%;left:68%;">
+        <div class="marker-dot friendly"></div>
+        <span class="marker-label">OP NORTH</span>
+      </div>
+      <div class="map-marker" style="top:63%;left:43%;">
+        <div class="marker-dot target"><div class="marker-ring"></div></div>
+        <span class="marker-label">TGT-2241</span>
+      </div>
+      <div class="map-marker" style="top:68%;left:18%;">
+        <div class="marker-dot target"></div>
+        <span class="marker-label">TGT-2242</span>
+      </div>
+      <div class="map-marker" style="top:55%;left:75%;">
+        <div class="marker-dot neutral"></div>
+        <span class="marker-label">VEH CONVOY</span>
+      </div>
+      <div class="map-marker" style="top:38%;left:35%;">
+        <div class="marker-dot neutral"></div>
+        <span class="marker-label">CIV-AREA</span>
+      </div>
+
+      <!-- HUD corners -->
+      <div class="hud-corner tl"></div>
+      <div class="hud-corner tr"></div>
+      <div class="hud-corner bl"></div>
+      <div class="hud-corner br"></div>
+
+      <!-- Crosshair -->
+      <div class="crosshair"></div>
+
+      <!-- Info overlays -->
+      <div class="map-overlay-info">
+        <div>ZOOM: 1:50,000</div>
+        <div>MODE: MULTI-SPECTRAL</div>
+        <div>BAND: NIR + SWIR</div>
+        <div id="mapUpdateTime">LAST UPDATE: --:--:--Z</div>
+      </div>
+
+      <div class="map-overlay-coords">
+        <div>34°02'41.2"N</div>
+        <div>44°19'58.7"E</div>
+        <div>MGRS: 38S MF 123 456</div>
+      </div>
+
+      <!-- Mini radar -->
+      <div class="mini-radar">
+        <canvas id="radarCanvas" width="200" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: INTEL FEED ── -->
+  <div class="panel sidebar-right">
+    <div class="panel-header">
+      <span>Intel Feed</span>
+      <span class="tag live">LIVE</span>
+    </div>
+    <div class="intel-feed">
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type alert">ALERT</span>
+          <span class="intel-time" id="intelTime1">--:--Z</span>
+        </div>
+        <div class="intel-body">Movement detected at TGT-2241. 3x vehicles, heading NW. Speed 40km/h. Thermal confirmed.</div>
+        <div class="intel-source">SRC: RQ-180 SENTINEL / FLIR</div>
+      </div>
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type sigint">SIGINT</span>
+          <span class="intel-time" id="intelTime2">--:--Z</span>
+        </div>
+        <div class="intel-body">Intercepted comms burst on 243.0 MHz. Duration 12s. Encrypted. Pattern match: 78% known protocol.</div>
+        <div class="intel-source">SRC: GROUND STN ALPHA / ELINT</div>
+      </div>
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type imint">IMINT</span>
+          <span class="intel-time" id="intelTime3">--:--Z</span>
+        </div>
+        <div class="intel-body">KH-14 pass captured high-res imagery of sector 7D-NW. New structures identified at grid ref 38S MF 118 462.</div>
+        <div class="intel-source">SRC: KH-14 KEYHOLE / EO-VIS</div>
+      </div>
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type humint">HUMINT</span>
+          <span class="intel-time" id="intelTime4">--:--Z</span>
+        </div>
+        <div class="intel-body">Source GRANITE reports supply route active along MSR TAMPA. Window: 0200-0400 local. Confidence: HIGH.</div>
+        <div class="intel-source">SRC: HUMINT / GRANITE-7</div>
+      </div>
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type comint">COMINT</span>
+          <span class="intel-time" id="intelTime5">--:--Z</span>
+        </div>
+        <div class="intel-body">Cell tower handoff pattern anomaly detected in grid 7D-SE. 4x unique IMSI within 300m radius.</div>
+        <div class="intel-source">SRC: GROUND STN ALPHA / COMINT</div>
+      </div>
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type sigint">SIGINT</span>
+          <span class="intel-time" id="intelTime6">--:--Z</span>
+        </div>
+        <div class="intel-body">Radar emission detected bearing 245°. Type: S-band surveillance. Est. range 180km. New emitter.</div>
+        <div class="intel-source">SRC: MQ-9B REAPER-07 / ESM</div>
+      </div>
+      <div class="intel-item">
+        <div class="intel-header">
+          <span class="intel-type imint">IMINT</span>
+          <span class="intel-time" id="intelTime7">--:--Z</span>
+        </div>
+        <div class="intel-body">LACROSSE-6 SAR sweep complete. Ground disturbance at TGT-2242 indicates recent excavation activity.</div>
+        <div class="intel-source">SRC: LACROSSE-6 / SAR</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM ROW ── -->
+  <div class="bottom-row">
+    <!-- Drone Feed -->
+    <div class="panel drone-feed">
+      <div class="panel-header">
+        <span>MQ-9B REAPER-07 — LIVE FEED</span>
+        <span class="tag live">REC</span>
+      </div>
+      <div class="drone-view">
+        <div class="drone-terrain">
+          <svg width="100%" height="100%" viewBox="0 0 400 150" preserveAspectRatio="none">
+            <path d="M0 150 L0 100 Q50 60 100 80 Q150 40 200 70 Q250 30 300 55 Q350 45 400 60 L400 150 Z" fill="rgba(34,197,94,0.05)" stroke="rgba(34,197,94,0.15)" stroke-width="1"/>
+            <path d="M0 150 L0 120 Q80 90 160 105 Q240 70 320 95 Q360 80 400 90 L400 150 Z" fill="rgba(34,197,94,0.03)" stroke="rgba(34,197,94,0.1)" stroke-width="0.5"/>
+          </svg>
+        </div>
+        <div class="drone-hud">
+          <div class="drone-hud-top">
+            <span>ALT 28,412</span>
+            <span>SPD 185kt</span>
+            <span>HDG 185°</span>
+          </div>
+          <div class="drone-crosshair"></div>
+          <div class="drone-crosshair-lines"></div>
+          <div class="drone-hud-bottom">
+            <span>FLIR: WHOT</span>
+            <span>FOV: NARROW</span>
+            <span>ZOOM: 12x</span>
+            <span>LASER: ARMED</span>
+          </div>
+        </div>
+        <div class="rec-indicator"><div class="rec-dot"></div> REC</div>
+      </div>
+    </div>
+
+    <!-- Waveform / Signals -->
+    <div class="panel terrain-panel">
+      <div class="panel-header">
+        <span>RF Spectrum Monitor</span>
+        <span class="tag">30MHz — 3GHz</span>
+      </div>
+      <div class="terrain-chart">
+        <canvas id="waveformCanvas" class="waveform-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Signal Bars -->
+    <div class="panel signal-panel">
+      <div class="panel-header">
+        <span>System Status</span>
+        <span class="tag">NOMINAL</span>
+      </div>
+      <div class="signal-bars">
+        <div class="signal-row">
+          <span class="signal-label">SATCOM</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill green" style="width:92%"></div></div>
+          <span class="signal-value">92%</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">GPS</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill green" style="width:98%"></div></div>
+          <span class="signal-value">98%</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">DATALINK</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill cyan" style="width:87%"></div></div>
+          <span class="signal-value">87%</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">MESH NET</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill cyan" style="width:76%"></div></div>
+          <span class="signal-value">76%</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">EW SUITE</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill green" style="width:100%"></div></div>
+          <span class="signal-value">RDY</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">CRYPTO</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill green" style="width:100%"></div></div>
+          <span class="signal-value">SYNC</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">THREATS</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill amber" style="width:34%"></div></div>
+          <span class="signal-value">LOW</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-label">JAMMING</span>
+          <div class="signal-bar-bg"><div class="signal-bar-fill red" style="width:12%"></div></div>
+          <span class="signal-value">DET</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Clock ──
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getUTCHours()).padStart(2, '0');
+    const m = String(now.getUTCMinutes()).padStart(2, '0');
+    const s = String(now.getUTCSeconds()).padStart(2, '0');
+    document.getElementById('clock').textContent = `${h}:${m}:${s}Z`;
+    document.getElementById('mapUpdateTime').textContent = `LAST UPDATE: ${h}:${m}:${s}Z`;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Intel times
+  const intelTimes = document.querySelectorAll('[id^="intelTime"]');
+  intelTimes.forEach((el, i) => {
+    const now = new Date();
+    now.setMinutes(now.getUTCMinutes() - (i * 3 + Math.floor(Math.random() * 5)));
+    const h = String(now.getUTCHours()).padStart(2, '0');
+    const m = String(now.getUTCMinutes()).padStart(2, '0');
+    el.textContent = `${h}:${m}Z`;
+  });
+
+  // ── Mini Radar ──
+  const radarCanvas = document.getElementById('radarCanvas');
+  const rctx = radarCanvas.getContext('2d');
+  let radarAngle = 0;
+  const radarBlips = [
+    { a: 0.4, d: 0.6 }, { a: 1.8, d: 0.35 }, { a: 3.1, d: 0.75 },
+    { a: 4.5, d: 0.45 }, { a: 5.6, d: 0.55 }, { a: 2.3, d: 0.82 }
+  ];
+
+  function drawRadar() {
+    const w = radarCanvas.width, h = radarCanvas.height;
+    const cx = w / 2, cy = h / 2, r = Math.min(cx, cy) - 4;
+
+    rctx.fillStyle = 'rgba(10, 14, 23, 0.15)';
+    rctx.fillRect(0, 0, w, h);
+
+    // Rings
+    rctx.strokeStyle = 'rgba(34, 197, 94, 0.15)';
+    rctx.lineWidth = 0.5;
+    for (let i = 1; i <= 3; i++) {
+      rctx.beginPath();
+      rctx.arc(cx, cy, r * i / 3, 0, Math.PI * 2);
+      rctx.stroke();
+    }
+
+    // Cross
+    rctx.beginPath();
+    rctx.moveTo(cx, cy - r); rctx.lineTo(cx, cy + r);
+    rctx.moveTo(cx - r, cy); rctx.lineTo(cx + r, cy);
+    rctx.stroke();
+
+    // Sweep
+    const grad = rctx.createConicalGradient
+      ? null
+      : (() => {
+          const g = rctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          return g;
+        })();
+
+    rctx.save();
+    rctx.translate(cx, cy);
+    rctx.rotate(radarAngle);
+    rctx.beginPath();
+    rctx.moveTo(0, 0);
+    rctx.arc(0, 0, r, -0.05, 0.4);
+    rctx.closePath();
+
+    const sweepGrad = rctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    sweepGrad.addColorStop(0, 'rgba(34, 197, 94, 0.3)');
+    sweepGrad.addColorStop(1, 'rgba(34, 197, 94, 0.01)');
+    rctx.fillStyle = sweepGrad;
+    rctx.fill();
+    rctx.restore();
+
+    // Blips
+    radarBlips.forEach(b => {
+      const diff = ((radarAngle - b.a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const alpha = diff < 1.5 ? (1.5 - diff) / 1.5 : 0;
+      if (alpha > 0.05) {
+        const bx = cx + Math.cos(b.a) * b.d * r;
+        const by = cy + Math.sin(b.a) * b.d * r;
+        rctx.fillStyle = `rgba(34, 197, 94, ${alpha * 0.8})`;
+        rctx.beginPath();
+        rctx.arc(bx, by, 3, 0, Math.PI * 2);
+        rctx.fill();
+      }
+    });
+
+    radarAngle += 0.03;
+    requestAnimationFrame(drawRadar);
+  }
+  drawRadar();
+
+  // ── Waveform / RF Spectrum ──
+  const wfCanvas = document.getElementById('waveformCanvas');
+  const wfCtx = wfCanvas.getContext('2d');
+  let wfOffset = 0;
+
+  function resizeWaveform() {
+    const rect = wfCanvas.parentElement.getBoundingClientRect();
+    wfCanvas.width = rect.width * 2;
+    wfCanvas.height = rect.height * 2;
+  }
+  resizeWaveform();
+  window.addEventListener('resize', resizeWaveform);
+
+  // Generate random peaks for spectrum
+  const spectrumPeaks = [];
+  for (let i = 0; i < 20; i++) {
+    spectrumPeaks.push({
+      freq: Math.random(),
+      amp: 0.2 + Math.random() * 0.7,
+      width: 0.005 + Math.random() * 0.02,
+      drift: (Math.random() - 0.5) * 0.001
+    });
+  }
+
+  function drawWaveform() {
+    const w = wfCanvas.width, h = wfCanvas.height;
+    wfCtx.fillStyle = 'rgba(10, 14, 23, 0.3)';
+    wfCtx.fillRect(0, 0, w, h);
+
+    // Grid
+    wfCtx.strokeStyle = 'rgba(30, 41, 59, 0.3)';
+    wfCtx.lineWidth = 0.5;
+    for (let x = 0; x < w; x += 40) {
+      wfCtx.beginPath();
+      wfCtx.moveTo(x, 0); wfCtx.lineTo(x, h);
+      wfCtx.stroke();
+    }
+    for (let y = 0; y < h; y += 30) {
+      wfCtx.beginPath();
+      wfCtx.moveTo(0, y); wfCtx.lineTo(w, y);
+      wfCtx.stroke();
+    }
+
+    // Noise floor
+    const baseline = h * 0.75;
+    wfCtx.beginPath();
+    wfCtx.moveTo(0, baseline);
+
+    for (let x = 0; x < w; x++) {
+      const normX = x / w;
+      let val = (Math.random() - 0.5) * 8; // noise
+
+      spectrumPeaks.forEach(peak => {
+        const freq = peak.freq + Math.sin(wfOffset * 0.01 + peak.freq * 10) * peak.drift;
+        const dist = Math.abs(normX - freq);
+        if (dist < peak.width * 3) {
+          val += peak.amp * h * 0.5 * Math.exp(-(dist * dist) / (2 * peak.width * peak.width));
+        }
+      });
+
+      wfCtx.lineTo(x, baseline - val);
+    }
+
+    const grad = wfCtx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgba(6, 182, 212, 0.8)');
+    grad.addColorStop(0.5, 'rgba(34, 197, 94, 0.5)');
+    grad.addColorStop(1, 'rgba(34, 197, 94, 0.05)');
+
+    wfCtx.lineTo(w, baseline);
+    wfCtx.lineTo(0, baseline);
+    wfCtx.closePath();
+    wfCtx.fillStyle = grad;
+    wfCtx.fill();
+
+    // Top line
+    wfCtx.beginPath();
+    wfCtx.moveTo(0, baseline);
+    for (let x = 0; x < w; x++) {
+      const normX = x / w;
+      let val = (Math.random() - 0.5) * 5;
+      spectrumPeaks.forEach(peak => {
+        const freq = peak.freq + Math.sin(wfOffset * 0.01 + peak.freq * 10) * peak.drift;
+        const dist = Math.abs(normX - freq);
+        if (dist < peak.width * 3) {
+          val += peak.amp * h * 0.5 * Math.exp(-(dist * dist) / (2 * peak.width * peak.width));
+        }
+      });
+      wfCtx.lineTo(x, baseline - val);
+    }
+    wfCtx.strokeStyle = 'rgba(6, 182, 212, 0.7)';
+    wfCtx.lineWidth = 1;
+    wfCtx.stroke();
+
+    // Freq labels
+    wfCtx.fillStyle = 'rgba(100, 116, 139, 0.6)';
+    wfCtx.font = '16px JetBrains Mono';
+    const freqLabels = ['30M', '100M', '300M', '800M', '1.2G', '1.8G', '2.4G', '3G'];
+    freqLabels.forEach((label, i) => {
+      const x = (i / (freqLabels.length - 1)) * (w - 40) + 10;
+      wfCtx.fillText(label, x, h - 8);
+    });
+
+    wfOffset++;
+    requestAnimationFrame(drawWaveform);
+  }
+  drawWaveform();
+
+  // ── Signal bar animation ──
+  function animateSignals() {
+    document.querySelectorAll('.signal-bar-fill').forEach(bar => {
+      const base = parseFloat(bar.style.width);
+      const jitter = (Math.random() - 0.5) * 4;
+      const newVal = Math.max(5, Math.min(100, base + jitter));
+      bar.style.width = newVal + '%';
+    });
+  }
+  setInterval(animateSignals, 2000);
+
+  // ── Drone HUD value fluctuation ──
+  const droneAlt = document.querySelector('.drone-hud-top span:nth-child(1)');
+  const droneSpd = document.querySelector('.drone-hud-top span:nth-child(2)');
+  const droneHdg = document.querySelector('.drone-hud-top span:nth-child(3)');
+
+  setInterval(() => {
+    const alt = 28000 + Math.floor(Math.random() * 800);
+    const spd = 180 + Math.floor(Math.random() * 12);
+    const hdg = 182 + Math.floor(Math.random() * 6);
+    droneAlt.textContent = `ALT ${alt.toLocaleString()}`;
+    droneSpd.textContent = `SPD ${spd}kt`;
+    droneHdg.textContent = `HDG ${hdg}°`;
+  }, 1500);
+</script>
+</body>
+</html>
